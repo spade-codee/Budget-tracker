@@ -6,10 +6,21 @@ const balance = document.getElementById("balance")
 const income = document.getElementById("income")
 const expense = document.getElementById("expense")
 
-let transactions= localStorage.getItem("transactions") !== null ? JSON.parse(localStorage.getItem("transactions")) : [];
+let transactions = loadTransactions();
+
+function loadTransactions() {
+    try {
+        const saved = JSON.parse(localStorage.getItem("transactions"));
+        return Array.isArray(saved) ? saved : [];
+    } catch {
+        return [];
+    }
+}
+
+const naira = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", currencyDisplay: "narrowSymbol" });
 
 function formatAmount(amount) {
-    return '₦' + amount.toLocaleString('en-US') + ".00k";
+    return naira.format(amount);
 }
 
 function updateStatistics() {
@@ -23,69 +34,67 @@ function updateStatistics() {
                     .filter(transaction=> transaction.amount < 0)  
                     .reduce((total, transaction)=>total += Math.abs(transaction.amount), 0)
 
-     updatedBalance =  updatedIncome - updatedExpense
+     const updatedBalance =  updatedIncome - updatedExpense
      balance.textContent = formatAmount(updatedBalance)
      income.textContent = formatAmount( updatedIncome) ;
      expense.textContent = formatAmount(updatedExpense);
 }
 
 
-function generateTemplate(id,source,amount,time){
-    return              ` <li data-id="${id}">
-                                    <p>
-                                        <span>${source}</span>
-                                        <span id="time">${time}</span>
-                                    </p>
-                                    ₦<span>${Math.abs(amount)}</span>
-                                    <i class="bi bi-trash delete"></i>
-                                </li>`
+// Built with textContent, so a source name containing HTML is shown as text and never run.
+function createItem({ id, source, amount, time }) {
+    const item = document.createElement("li");
+    item.dataset.id = id;
+
+    const details = document.createElement("p");
+    const name = document.createElement("span");
+    name.textContent = source;
+    const when = document.createElement("span");
+    when.className = "time";
+    when.textContent = time;
+    details.append(name, when);
+
+    const value = document.createElement("span");
+    value.textContent = formatAmount(Math.abs(amount));
+
+    const remove = document.createElement("i");
+    remove.className = "bi bi-trash delete";
+
+    item.append(details, value, remove);
+    return item;
 }
 
-function addTransactionDOM(id,source,amount,time){
-    if (amount > 0){
-        incomeList.innerHTML += generateTemplate(id,source,amount,time)
-    }else{
-        expenseList.innerHTML += generateTemplate(id,source,amount,time)
-
-    }
-
+function addTransactionDOM(transaction) {
+    const list = transaction.amount > 0 ? incomeList : expenseList;
+    list.append(createItem(transaction));
 }
 
 function addTransaction (source,amount){
     const time = new Date()
     const transaction ={
-        id: Math.floor(Math.random()*100000),
+        id: Math.max(0, ...transactions.map(t => t.id)) + 1,
         source: source ,
         amount:amount ,
         time: `${time.toLocaleTimeString()} ${time.toLocaleDateString()}`
     }
     transactions.push(transaction)
 localStorage.setItem("transactions", JSON.stringify(transactions))
-addTransactionDOM(transaction.id, source, amount,transaction.time)
+addTransactionDOM(transaction)
 updateStatistics()
 }
 
 form.addEventListener("submit", event =>{
     event.preventDefault()
-    if (form.source.value.trim() === "" || form.amount.value === "") {
-        return alert("Please add a transaction")
+    if (form.source.value.trim() === "" || !Number(form.amount.value)) {
+        return alert("Enter a source and an amount other than 0")
     }
     addTransaction(form.source.value.trim(),Number(form.amount.value))
     updateStatistics()
     form.reset()
 });
 
-function getTransaction(){
-    transactions.forEach(transactions => {
-        if(transactions.amount > 0){
-          incomeList.innerHTML  +=  generateTemplate(transactions.id,transactions.source, transactions.amount,transactions.time);
-
-        }else{
-            expenseList.innerHTML += generateTemplate(transactions.id,transactions.source, transactions.amount,transactions.time) ;
-
-        }
-        updateStatistics()
-    });
+function getTransaction() {
+    transactions.forEach(addTransactionDOM);
 }
 
 
